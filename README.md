@@ -43,10 +43,11 @@ Content-Type: application/json
   "subject": "Where is my order?",
   "message": "Please provide an update.",
   "requester_name": "Sam Customer",
-  "requester_email": "sam@example.com",
-  "priority": "normal"
+  "requester_email": "sam@example.com"
 }
 ```
+
+New tickets are created with `normal` priority. Customer submissions cannot set or override ticket priority; authorized administrators can change it through the host application using `SupportCenter::setTicketPriority($ticket, $priority, $actor)`. Priority changes are validated and recorded in the support activity history.
 
 The response contains the ticket and a one-time `guest_access_token`. Store the token securely on the client. Guest ticket retrieval and replies require it as a bearer token:
 

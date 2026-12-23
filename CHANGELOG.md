@@ -1,4 +1,14 @@
 # Changelog
+## [0.1.3] - 2026-12-23
+
+### Changed
+- Customer-created tickets always receive `normal` priority; customer-submitted priority values are ignored.
+- Added an admin-facing service method to update ticket priority with validation and activity logging.
+
+### Tests
+- Added regression coverage proving customer-supplied priority cannot change the initial ticket priority.
+- Added coverage for admin priority changes and invalid priority rejection.
+
 
 ## v0.1.2
 

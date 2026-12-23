@@ -12,3 +12,11 @@ This patch release fixes MySQL migration failures caused by automatically genera
 ## Validation
 
 Run `composer validate --strict --no-check-publish` and `composer test` in the package environment. Run the migration against MySQL as well as SQLite before publishing.
+
+
+## v0.1.3 — Admin-managed ticket priority
+
+- Customer ticket submissions no longer control priority; all newly created tickets start at `normal`.
+- Added `SupportCenter::setTicketPriority()` for trusted admin workflows.
+- Priority updates are validated and recorded as `ticket.priority_changed` activities.
+- No database migration is required.

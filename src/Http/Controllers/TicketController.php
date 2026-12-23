@@ -18,7 +18,6 @@ class TicketController extends Controller
             'requester_name' => ['nullable', 'string', 'max:190'],
             'requester_email' => ['nullable', 'email', 'max:190'],
             'category_id' => ['nullable', 'integer'],
-            'priority' => ['nullable', 'in:low,normal,high,urgent'],
             'tenant_id' => ['nullable', 'string', 'max:100'],
         ]);
         $result = $support->createTicket($data, $request->user());

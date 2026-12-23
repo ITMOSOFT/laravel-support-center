@@ -41,7 +41,9 @@ class SupportCenter
                 'subject' => $data['subject'],
                 'description' => $data['message'],
                 'status' => 'open',
-                'priority' => $data['priority'] ?? 'normal',
+                // Customer-created tickets always start at normal priority.
+                // Priority changes are reserved for authorized admin workflows.
+                'priority' => 'normal',
                 'guest_token_hash' => $rawToken ? hash('sha256', $rawToken) : null,
                 'guest_token_expires_at' => $rawToken ? now()->addMinutes((int) config('support-center.guest_access.token_ttl_minutes', 10080)) : null,
             ]);
@@ -170,6 +172,18 @@ class SupportCenter
     {
         $ticket->forceFill(['assigned_agent_type' => $agent->getMorphClass(), 'assigned_agent_id' => $agent->getKey(), 'status' => 'in_progress'])->save();
         $this->activity($ticket, null, $agent, 'ticket.assigned');
+        return $ticket->refresh();
+    }
+
+    public function setTicketPriority(SupportTicket $ticket, string $priority, ?object $actor = null): SupportTicket
+    {
+        if (!in_array($priority, ['low', 'normal', 'high', 'urgent'], true)) {
+            throw ValidationException::withMessages(['priority' => 'Unsupported ticket priority.']);
+        }
+
+        $ticket->forceFill(['priority' => $priority])->save();
+        $this->activity($ticket, null, $actor, 'ticket.priority_changed', ['priority' => $priority]);
+
         return $ticket->refresh();
     }
 

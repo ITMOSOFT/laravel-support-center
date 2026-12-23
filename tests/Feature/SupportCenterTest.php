@@ -34,6 +34,44 @@ class SupportCenterTest extends TestCase
         $this->assertDatabaseHas('support_ticket_messages', ['ticket_id' => $result['ticket']->id, 'is_internal' => false]);
     }
 
+    public function test_customer_cannot_choose_ticket_priority_and_admin_can_change_it(): void
+    {
+        $support = app(SupportCenter::class);
+        $ticket = $support->createTicket([
+            'subject' => 'Priority test',
+            'message' => 'Please help with this issue.',
+            'requester_name' => 'Guest',
+            'requester_email' => 'guest@example.test',
+            'priority' => 'urgent',
+        ])['ticket'];
+
+        $this->assertSame('normal', $ticket->priority);
+
+        $updated = $support->setTicketPriority($ticket, 'urgent');
+        $this->assertSame('urgent', $updated->priority);
+        $this->assertDatabaseHas('support_activities', [
+            'ticket_id' => $ticket->id,
+            'event' => 'ticket.priority_changed',
+        ]);
+    }
+
+    public function test_admin_priority_change_rejects_unsupported_values(): void
+    {
+        $support = app(SupportCenter::class);
+        $ticket = $support->createTicket([
+            'subject' => 'Priority validation',
+            'message' => 'Please help.',
+            'requester_email' => 'guest@example.test',
+        ])['ticket'];
+
+        try {
+            $support->setTicketPriority($ticket, 'critical');
+            $this->fail('Unsupported priorities must be rejected.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertArrayHasKey('priority', $exception->errors());
+        }
+    }
+
     public function test_guest_ticket_can_receive_public_reply_and_status_change(): void
     {
         $support = app(SupportCenter::class);
