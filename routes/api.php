@@ -1,0 +1,15 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use ItmoSoft\SupportCenter\Http\Controllers\ChatController;
+use ItmoSoft\SupportCenter\Http\Controllers\TicketController;
+
+$prefix = trim((string) config('support-center.route.prefix', 'support/api'), '/');
+Route::prefix($prefix)->group(function () {
+    Route::post('tickets', [TicketController::class, 'store'])->name('support.tickets.store');
+    Route::get('tickets/{number}', [TicketController::class, 'show'])->name('support.tickets.show');
+    Route::post('tickets/{number}/messages', [TicketController::class, 'reply'])->name('support.tickets.reply');
+    Route::post('conversations', [ChatController::class, 'store'])->name('support.conversations.store');
+    Route::get('conversations/{conversation}/messages', [ChatController::class, 'messages'])->name('support.conversations.messages');
+    Route::post('conversations/{conversation}/messages', [ChatController::class, 'send'])->name('support.conversations.send');
+});
