@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.6] - 2026-12-23
+
+### Added
+- Authenticated customer unread chat-message count endpoint.
+- Automatically mark staff chat messages as read when the owning customer fetches the conversation.
+
+### Security
+- Unread counts are scoped to the authenticated customer's own conversations.
+
+
 ## [0.1.5] - 2026-12-23
 
 ### Added

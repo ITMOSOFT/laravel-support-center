@@ -34,10 +34,41 @@ class ChatController extends Controller
         return response()->json(['conversation' => $chat]);
     }
 
+    public function unreadCount(Request $request): JsonResponse
+    {
+        $customer = $request->user();
+        abort_unless($customer, 401);
+        $count = \ItmoSoft\SupportCenter\Models\SupportChatMessage::query()
+            ->whereNull('read_at')
+            ->whereHas('conversation', fn ($q) => $q->where('customer_type', $customer->getMorphClass())->where('customer_id', $customer->getKey()))
+            ->where(function ($q) use ($customer) { $q->whereNull('sender_type')->orWhere('sender_type', '!=', $customer->getMorphClass())->orWhere('sender_id', '!=', $customer->getKey()); })
+            ->count();
+        return response()->json(['data' => ['unread_count' => $count]]);
+    }
+
+    public function conversationUnreadCount(Request $request, int $conversation, SupportCenter $support): JsonResponse
+    {
+        $chat = SupportConversation::query()->findOrFail($conversation);
+        $this->authorizeAccess($request, $chat, $support);
+        $customer = $request->user();
+        $query = $chat->messages()->whereNull('read_at');
+        if ($customer && $chat->customer_type === $customer->getMorphClass() && (string) $chat->customer_id === (string) $customer->getKey()) {
+            $query->where(function ($q) use ($customer) { $q->whereNull('sender_type')->orWhere('sender_type', '!=', $customer->getMorphClass())->orWhere('sender_id', '!=', $customer->getKey()); });
+        } else {
+            $query->whereNotNull('sender_type');
+        }
+        return response()->json(['data' => ['unread_count' => $query->count()]]);
+    }
+
     public function messages(Request $request, int $conversation, SupportCenter $support): JsonResponse
     {
         $chat = SupportConversation::query()->findOrFail($conversation);
         $this->authorizeAccess($request, $chat, $support);
+        if ($request->user() && $chat->customer_type === $request->user()->getMorphClass() && (string) $chat->customer_id === (string) $request->user()->getKey()) {
+            $chat->messages()->whereNull('read_at')->where(function ($q) use ($request) { $q->whereNull('sender_type')->orWhere('sender_type', '!=', $request->user()->getMorphClass())->orWhere('sender_id', '!=', $request->user()->getKey()); })->update(['read_at' => now()]);
+        } elseif (! $request->user()) {
+            $chat->messages()->whereNull('read_at')->whereNotNull('sender_type')->update(['read_at' => now()]);
+        }
         return response()->json(['messages' => $chat->messages()->orderBy('id')->paginate(50)]);
     }
 
