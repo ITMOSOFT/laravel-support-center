@@ -24,11 +24,11 @@ return new class extends Migration {
             $table->string('number')->unique();
             $table->string('tenant_id')->nullable()->index();
             $table->foreignId('category_id')->nullable()->constrained($p.'categories')->nullOnDelete();
-            $table->nullableMorphs('requester');
+            $table->nullableMorphs('requester', 'sc_tickets_requester_idx');
             $table->string('requester_name')->nullable();
             $table->string('requester_email')->index();
-            $table->nullableMorphs('assigned_agent');
-            $table->nullableMorphs('order');
+            $table->nullableMorphs('assigned_agent', 'sc_tickets_agent_idx');
+            $table->nullableMorphs('order', 'sc_tickets_order_idx');
             $table->string('subject');
             $table->longText('description');
             $table->string('status')->default('open')->index();
@@ -45,7 +45,7 @@ return new class extends Migration {
         Schema::create($p.'ticket_messages', function (Blueprint $table) use ($p) {
             $table->id();
             $table->foreignId('ticket_id')->constrained($p.'tickets')->cascadeOnDelete();
-            $table->nullableMorphs('sender');
+            $table->nullableMorphs('sender', 'sc_ticket_messages_sender_idx');
             $table->string('sender_name')->nullable();
             $table->string('sender_email')->nullable();
             $table->longText('body');
@@ -58,12 +58,12 @@ return new class extends Migration {
             $table->id();
             $table->string('tenant_id')->nullable()->index();
             $table->foreignId('ticket_id')->nullable()->constrained($p.'tickets')->nullOnDelete();
-            $table->nullableMorphs('customer');
+            $table->nullableMorphs('customer', 'sc_conversations_customer_idx');
             $table->string('guest_name')->nullable();
             $table->string('guest_email')->nullable();
             $table->string('guest_token_hash', 64)->nullable();
             $table->timestamp('guest_token_expires_at')->nullable();
-            $table->nullableMorphs('assigned_agent');
+            $table->nullableMorphs('assigned_agent', 'sc_conversations_agent_idx');
             $table->string('subject')->nullable();
             $table->string('status')->default('open')->index();
             $table->timestamp('last_message_at')->nullable();
@@ -73,7 +73,7 @@ return new class extends Migration {
         Schema::create($p.'conversation_participants', function (Blueprint $table) use ($p) {
             $table->id();
             $table->foreignId('conversation_id')->constrained($p.'conversations')->cascadeOnDelete();
-            $table->morphs('participant');
+            $table->morphs('participant', 'sc_conv_participant_morph_idx');
             $table->string('role')->default('customer');
             $table->timestamp('last_read_at')->nullable();
             $table->timestamps();
@@ -83,7 +83,7 @@ return new class extends Migration {
         Schema::create($p.'chat_messages', function (Blueprint $table) use ($p) {
             $table->id();
             $table->foreignId('conversation_id')->constrained($p.'conversations')->cascadeOnDelete();
-            $table->nullableMorphs('sender');
+            $table->nullableMorphs('sender', 'sc_chat_messages_sender_idx');
             $table->string('sender_name')->nullable();
             $table->string('sender_email')->nullable();
             $table->longText('body');
@@ -95,13 +95,13 @@ return new class extends Migration {
 
         Schema::create($p.'attachments', function (Blueprint $table) {
             $table->id();
-            $table->morphs('attachable');
+            $table->morphs('attachable', 'sc_attachments_attachable_idx');
             $table->string('disk');
             $table->string('path');
             $table->string('original_name');
             $table->string('mime_type')->nullable();
             $table->unsignedBigInteger('size')->default(0);
-            $table->nullableMorphs('uploaded_by');
+            $table->nullableMorphs('uploaded_by', 'sc_attachments_uploader_idx');
             $table->timestamps();
         });
 
@@ -109,7 +109,7 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('ticket_id')->nullable()->constrained($p.'tickets')->cascadeOnDelete();
             $table->foreignId('conversation_id')->nullable()->constrained($p.'conversations')->cascadeOnDelete();
-            $table->nullableMorphs('actor');
+            $table->nullableMorphs('actor', 'sc_activities_actor_idx');
             $table->string('event');
             $table->json('properties')->nullable();
             $table->timestamps();
