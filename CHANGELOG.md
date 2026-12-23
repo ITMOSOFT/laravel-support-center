@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.5] - 2026-12-23
+
+### Added
+- Added authenticated customer recovery endpoints for guest tickets and chat conversations.
+- Guest tickets and conversations can be claimed after login when the customer account email matches the original guest email.
+- Claiming a guest record revokes its guest bearer token and associates it with the customer account.
+- Added activity events for customer claims.
+
+### Security
+- A guest access token is not treated as a Sanctum customer token by the host application's optional customer middleware.
+- Mismatched customer emails and already-owned records cannot be claimed.
+
+### Tests
+- Added regression coverage for expired guest-token recovery and email mismatch rejection.
+
 ## [0.1.4] - 2026-12-23
 
 ### Fixed

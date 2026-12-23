@@ -27,6 +27,17 @@ class TicketController extends Controller
         ], 201);
     }
 
+    public function claim(Request $request, string $number, SupportCenter $support): JsonResponse
+    {
+        $customer = $request->user();
+        abort_unless($customer, 401, 'A customer account is required to recover this ticket.');
+
+        $ticket = SupportTicket::query()->where('number', $number)->firstOrFail();
+        $ticket = $support->claimGuestTicket($ticket, $customer);
+
+        return response()->json(['ticket' => $ticket->load('category', 'publicMessages')]);
+    }
+
     public function show(Request $request, string $number, SupportCenter $support): JsonResponse
     {
         $ticket = SupportTicket::query()->where('number', $number)->firstOrFail();

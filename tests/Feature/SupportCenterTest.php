@@ -7,6 +7,9 @@ use ItmoSoft\SupportCenter\Models\SupportTicket;
 use ItmoSoft\SupportCenter\Services\SupportCenter;
 use ItmoSoft\SupportCenter\Tests\TestCase;
 use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class SupportCenterTest extends TestCase
 {
@@ -115,6 +118,97 @@ class SupportCenterTest extends TestCase
         $this->assertSame('Hello, can someone help?', $message->body);
         $this->assertSame(1, $conversation->messages()->count());
         $this->assertNotNull($conversation->fresh()->last_message_at);
+    }
+
+    public function test_expired_guest_ticket_and_chat_can_be_claimed_by_matching_customer_email(): void
+    {
+        Schema::create('support_test_customers', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamps();
+        });
+
+        $customer = new class extends Model {
+            protected $table = 'support_test_customers';
+            protected $guarded = [];
+        };
+        $customer->forceFill(['name' => 'Guest Customer', 'email' => 'guest@example.test'])->save();
+
+        $support = app(SupportCenter::class);
+        $ticketResult = $support->createTicket([
+            'subject' => 'Recover my ticket',
+            'message' => 'I need help with my order.',
+            'requester_name' => 'Guest Customer',
+            'requester_email' => 'guest@example.test',
+        ]);
+        $ticket = $ticketResult['ticket'];
+        $ticket->forceFill(['guest_token_expires_at' => now()->subDay()])->save();
+
+        $claimedTicket = $support->claimGuestTicket($ticket->fresh(), $customer);
+        $this->assertSame($customer->getMorphClass(), $claimedTicket->requester_type);
+        $this->assertSame((string) $customer->getKey(), (string) $claimedTicket->requester_id);
+        $this->assertNull($claimedTicket->guest_token_hash);
+        $this->assertNull($claimedTicket->guest_token_expires_at);
+
+        $chatResult = $support->createConversation([
+            'guest_name' => 'Guest Customer',
+            'guest_email' => 'guest@example.test',
+            'subject' => 'Recover my chat',
+        ]);
+        $conversation = $chatResult['conversation'];
+        $conversation->forceFill(['guest_token_expires_at' => now()->subDay()])->save();
+
+        $claimedConversation = $support->claimGuestConversation($conversation->fresh(), $customer);
+        $this->assertSame($customer->getMorphClass(), $claimedConversation->customer_type);
+        $this->assertSame((string) $customer->getKey(), (string) $claimedConversation->customer_id);
+        $this->assertNull($claimedConversation->guest_token_hash);
+        $this->assertNull($claimedConversation->guest_token_expires_at);
+        $this->assertDatabaseHas('support_conversation_participants', [
+            'conversation_id' => $conversation->id,
+            'participant_type' => $customer->getMorphClass(),
+            'participant_id' => $customer->getKey(),
+            'role' => 'customer',
+        ]);
+    }
+
+    public function test_guest_ticket_and_chat_cannot_be_claimed_by_a_different_email(): void
+    {
+        Schema::create('support_test_customers', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamps();
+        });
+
+        $customer = new class extends Model {
+            protected $table = 'support_test_customers';
+            protected $guarded = [];
+        };
+        $customer->forceFill(['name' => 'Other Customer', 'email' => 'other@example.test'])->save();
+
+        $support = app(SupportCenter::class);
+        $ticket = $support->createTicket([
+            'subject' => 'Private ticket', 'message' => 'Private details',
+            'requester_email' => 'guest@example.test',
+        ])['ticket'];
+        $conversation = $support->createConversation([
+            'guest_name' => 'Guest', 'guest_email' => 'guest@example.test',
+        ])['conversation'];
+
+        try {
+            $support->claimGuestTicket($ticket, $customer);
+            $this->fail('A customer with a different email must not claim a guest ticket.');
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->assertNull($ticket->fresh()->requester_id);
+        }
+
+        try {
+            $support->claimGuestConversation($conversation, $customer);
+            $this->fail('A customer with a different email must not claim a guest conversation.');
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            $this->assertNull($conversation->fresh()->customer_id);
+        }
     }
 
     public function test_ticket_number_is_unique_and_activity_is_recorded(): void

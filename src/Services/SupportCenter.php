@@ -2,6 +2,7 @@
 
 namespace ItmoSoft\SupportCenter\Services;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +94,39 @@ class SupportCenter
             && hash_equals($ticket->guest_token_hash, hash('sha256', $token));
     }
 
+    /** Claim an unowned guest ticket after the customer authenticates with the same email. */
+    public function claimGuestTicket(SupportTicket $ticket, object $customer): SupportTicket
+    {
+        return DB::transaction(function () use ($ticket, $customer) {
+            $ticket = SupportTicket::query()->lockForUpdate()->findOrFail($ticket->getKey());
+            $type = $customer->getMorphClass();
+            $id = (string) $customer->getKey();
+
+            if ($ticket->requester_type === $type && (string) $ticket->requester_id === $id) {
+                return $ticket;
+            }
+
+            if ($ticket->requester_type !== null || $ticket->requester_id !== null
+                || ! filled($customer->email)
+                || strcasecmp(trim((string) $ticket->requester_email), trim((string) $customer->email)) !== 0) {
+                throw new AuthorizationException('This support ticket cannot be linked to the signed-in customer account.');
+            }
+
+            $ticket->forceFill([
+                'requester_type' => $type,
+                'requester_id' => $customer->getKey(),
+                'requester_name' => $ticket->requester_name ?: ($customer->name ?? $customer->email),
+                'requester_email' => $customer->email,
+                'guest_token_hash' => null,
+                'guest_token_expires_at' => null,
+            ])->save();
+
+            $this->activity($ticket, null, $customer, 'ticket.claimed_by_customer');
+
+            return $ticket->refresh();
+        });
+    }
+
     public function createConversation(array $data, ?object $customer = null): array
     {
         $guest = $customer === null;
@@ -129,6 +163,44 @@ class SupportCenter
             && $conversation->guest_token_hash !== null
             && $conversation->guest_token_expires_at?->isFuture() === true
             && hash_equals($conversation->guest_token_hash, hash('sha256', $token));
+    }
+
+    /** Claim an unowned guest conversation after the customer authenticates with the same email. */
+    public function claimGuestConversation(SupportConversation $conversation, object $customer): SupportConversation
+    {
+        return DB::transaction(function () use ($conversation, $customer) {
+            $conversation = SupportConversation::query()->lockForUpdate()->findOrFail($conversation->getKey());
+            $type = $customer->getMorphClass();
+            $id = (string) $customer->getKey();
+
+            if ($conversation->customer_type === $type && (string) $conversation->customer_id === $id) {
+                return $conversation;
+            }
+
+            if ($conversation->customer_type !== null || $conversation->customer_id !== null
+                || ! filled($customer->email)
+                || strcasecmp(trim((string) $conversation->guest_email), trim((string) $customer->email)) !== 0) {
+                throw new AuthorizationException('This support conversation cannot be linked to the signed-in customer account.');
+            }
+
+            $conversation->forceFill([
+                'customer_type' => $type,
+                'customer_id' => $customer->getKey(),
+                'guest_name' => $conversation->guest_name ?: ($customer->name ?? $customer->email),
+                'guest_email' => $customer->email,
+                'guest_token_hash' => null,
+                'guest_token_expires_at' => null,
+            ])->save();
+
+            $conversation->participants()->firstOrCreate([
+                'participant_type' => $type,
+                'participant_id' => $customer->getKey(),
+            ], ['role' => 'customer']);
+
+            $this->activity(null, $conversation, $customer, 'chat.claimed_by_customer');
+
+            return $conversation->refresh();
+        });
     }
 
     public function sendChatMessage(SupportConversation $conversation, string $body, ?object $sender = null, ?string $senderName = null, ?string $senderEmail = null, array $metadata = []): SupportChatMessage

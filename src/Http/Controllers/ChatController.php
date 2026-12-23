@@ -23,6 +23,17 @@ class ChatController extends Controller
         return response()->json(['conversation' => $result['conversation'], 'guest_access_token' => $result['guest_access_token']], 201);
     }
 
+    public function claim(Request $request, int $conversation, SupportCenter $support): JsonResponse
+    {
+        $customer = $request->user();
+        abort_unless($customer, 401, 'A customer account is required to recover this conversation.');
+
+        $chat = SupportConversation::query()->findOrFail($conversation);
+        $chat = $support->claimGuestConversation($chat, $customer);
+
+        return response()->json(['conversation' => $chat]);
+    }
+
     public function messages(Request $request, int $conversation, SupportCenter $support): JsonResponse
     {
         $chat = SupportConversation::query()->findOrFail($conversation);

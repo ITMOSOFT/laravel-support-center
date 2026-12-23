@@ -56,7 +56,16 @@ GET /support/api/tickets/SUP-260101-ABC123
 Authorization: Bearer <guest_access_token>
 ```
 
-Authenticated customers are associated through the current Laravel request user. The application should put its own authentication middleware/guard in front of customer-only routes if its API guard requires that.
+Authenticated customers are associated through the current Laravel request user. The host application may attach an optional customer resolver to the support routes. Guest bearer tokens must remain available to the package's guest-token validator and must not be rejected as invalid Sanctum tokens.
+
+Authenticated customers can recover an older guest ticket after signing in with the same email address used when the ticket was created:
+
+```http
+POST /support/api/tickets/SUP-260101-ABC123/claim
+Authorization: Bearer <customer_sanctum_token>
+```
+
+The claim operation links the ticket to that customer and revokes the old guest token. A ticket already owned by another account or created with a different email cannot be claimed.
 
 ## Chat API
 
@@ -85,6 +94,15 @@ Content-Type: application/json
 
 { "message": "Hello, I need help." }
 ```
+
+Authenticated customers can similarly recover an existing guest chat with the email address used to start it:
+
+```http
+POST /support/api/conversations/1/claim
+Authorization: Bearer <customer_sanctum_token>
+```
+
+The conversation is linked to the customer and its guest token is revoked. A different customer email cannot claim the conversation.
 
 ## Real-time chat setup
 
