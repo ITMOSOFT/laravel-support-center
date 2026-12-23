@@ -1,4 +1,11 @@
 # Changelog
+
+## [0.1.4] - 2026-12-23
+
+### Fixed
+- Support API routes now apply the configured `route.middleware` list.
+- Host applications can resolve optional customer bearer tokens on support routes while continuing to allow guest ticket and chat access.
+
 ## [0.1.3] - 2026-12-23
 
 ### Changed

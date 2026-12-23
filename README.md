@@ -173,3 +173,8 @@ app(SupportCenter::class)->assignConversation(
     $agent,
 );
 ```
+
+
+## Route middleware
+
+The API route group applies the `route.middleware` list from `config/support-center.php`. The default is `['api']`. Host applications may append an optional customer-authentication middleware to associate authenticated customers while retaining guest access, for example `['api', 'storefront.optional-customer']`.

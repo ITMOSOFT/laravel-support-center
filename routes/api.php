@@ -5,7 +5,7 @@ use ItmoSoft\SupportCenter\Http\Controllers\ChatController;
 use ItmoSoft\SupportCenter\Http\Controllers\TicketController;
 
 $prefix = trim((string) config('support-center.route.prefix', 'support/api'), '/');
-Route::prefix($prefix)->group(function () {
+Route::middleware((array) config('support-center.route.middleware', ['api']))->prefix($prefix)->group(function () {
     Route::post('tickets', [TicketController::class, 'store'])->name('support.tickets.store');
     Route::get('tickets/{number}', [TicketController::class, 'show'])->name('support.tickets.show');
     Route::post('tickets/{number}/messages', [TicketController::class, 'reply'])->name('support.tickets.reply');
