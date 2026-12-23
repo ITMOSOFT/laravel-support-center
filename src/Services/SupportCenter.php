@@ -120,10 +120,12 @@ class SupportCenter
         return ['conversation' => $conversation, 'guest_access_token' => $token];
     }
 
-    public function guestCanAccessConversation(SupportConversation $conversation, string $token): bool
+    public function guestCanAccessConversation(SupportConversation $conversation, ?string $token): bool
     {
-        return $conversation->guest_token_hash !== null
-            && $conversation->guest_token_expires_at?->isFuture()
+        return $token !== null
+            && $token !== ''
+            && $conversation->guest_token_hash !== null
+            && $conversation->guest_token_expires_at?->isFuture() === true
             && hash_equals($conversation->guest_token_hash, hash('sha256', $token));
     }
 

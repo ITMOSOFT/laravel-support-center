@@ -10,7 +10,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SupportConversation extends Model
 {
     protected $guarded = [];
-    protected function casts(): array { return ['last_message_at' => 'datetime']; }
+    protected function casts(): array
+    {
+        return [
+            'guest_token_expires_at' => 'datetime',
+            'last_message_at' => 'datetime',
+        ];
+    }
     public function getTable(): string { return config('support-center.table_prefix', 'support_').'conversations'; }
     public function customer(): MorphTo { return $this->morphTo(); }
     public function assignedAgent(): MorphTo { return $this->morphTo('assigned_agent'); }

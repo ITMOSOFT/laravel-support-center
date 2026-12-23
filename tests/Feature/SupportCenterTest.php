@@ -6,6 +6,7 @@ use ItmoSoft\SupportCenter\Models\SupportConversation;
 use ItmoSoft\SupportCenter\Models\SupportTicket;
 use ItmoSoft\SupportCenter\Services\SupportCenter;
 use ItmoSoft\SupportCenter\Tests\TestCase;
+use Illuminate\Support\Carbon;
 
 class SupportCenterTest extends TestCase
 {
@@ -58,12 +59,20 @@ class SupportCenterTest extends TestCase
             'guest_email' => 'guest@example.test',
             'subject' => 'Need help with checkout',
         ]);
-        $conversation = $result['conversation'];
+        $conversation = $result['conversation']->fresh();
 
         $this->assertInstanceOf(SupportConversation::class, $conversation);
+        $this->assertInstanceOf(Carbon::class, $conversation->guest_token_expires_at);
         $this->assertTrue($support->guestCanAccessConversation($conversation, $result['guest_access_token']));
         $this->assertFalse($support->guestCanAccessConversation($conversation, 'bad-token'));
+        $this->assertFalse($support->guestCanAccessConversation($conversation, null));
 
+        $conversation->forceFill(['guest_token_expires_at' => now()->subMinute()])->save();
+        $this->assertFalse($support->guestCanAccessConversation($conversation->fresh(), $result['guest_access_token']));
+
+        // Restore a valid expiry before testing message persistence.
+        $conversation->forceFill(['guest_token_expires_at' => now()->addDay()])->save();
+        $conversation = $conversation->fresh();
         $message = $support->sendChatMessage($conversation, 'Hello, can someone help?', null, 'Guest Customer', 'guest@example.test');
         $this->assertSame('Hello, can someone help?', $message->body);
         $this->assertSame(1, $conversation->messages()->count());

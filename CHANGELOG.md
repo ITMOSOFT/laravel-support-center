@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.2
+
+- Fixed guest chat authorization by casting `guest_token_expires_at` to a datetime on the conversation model.
+- Restored guest conversation token verification using the stored SHA-256 token hash and expiry timestamp.
+- Added regression coverage for database-reloaded conversations, invalid and missing tokens, and expired guest access.
+
+
 ## v0.1.1
 
 - Fixed MySQL index-name length failures by assigning short, explicit names to polymorphic indexes across the support-center tables.
